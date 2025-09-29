@@ -1,8 +1,9 @@
 services:
   oe:
-    build : .
+    build: .
     container_name: "oe"
     tty: true
     stdin_open: true
     volumes:
-      - ./work:/work
+      - .:/work
+    command: /bin/bash
