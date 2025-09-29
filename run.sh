@@ -1,1 +1,1 @@
-docker exec -it oe bash
+docker-compose run oe /bin/bash
