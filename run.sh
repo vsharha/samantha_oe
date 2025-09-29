@@ -1,1 +1,1 @@
-docker-compose up -d && docker exec -it oe bash
+docker exec -it oe bash
