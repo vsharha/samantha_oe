@@ -17,8 +17,8 @@ def request_ai(system_prompt: str, user_text: str, temperature: float=0.6) -> di
 def request_qwen(system_prompt: str, user_text: str, temperature: float=0.0) -> str:
     openai_api_key = "EMPTY"
 
-    openai_api_base = "http://localhost:8000/v1" # I'm running from my local machine with SSH tunneling
-    # openai_api_base = "http://eidf219-main.vms.os.eidf.epcc.ed.ac.uk:8000/v1" # I'm running from my team's VM
+    # openai_api_base = "http://localhost:8000/v1" # I'm running from my local machine with SSH tunneling
+    openai_api_base = "http://eidf219-main.vms.os.eidf.epcc.ed.ac.uk:8000/v1" # I'm running from my team's VM
 
     client = OpenAI(
         api_key=openai_api_key,
