@@ -2,8 +2,7 @@ services:
   oe:
     build: .
     container_name: "oe"
-    tty: true
-    stdin_open: true
+    env_file:
+      - .env
     volumes:
       - .:/work
-    command: /bin/bash
