@@ -8,9 +8,9 @@ def request_ai(system_prompt: str, user_text: str, temperature: float=0.6) -> di
     # print(system_prompt)
     # print(user_text)
 
-    # response_text: str = request_qwen(system_prompt, user_text, temperature)
+    response_text: str = request_qwen(system_prompt, user_text, temperature)
 
-    response_text: str = request_cerebras(system_prompt, user_text, temperature)
+    # response_text: str = request_cerebras(system_prompt, user_text, temperature)
 
     return response_text
 
