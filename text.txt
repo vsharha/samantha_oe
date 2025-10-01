@@ -1,1 +1,0 @@
-This is a short paragraph written to the text file as requested. It demonstrates how we can create and populate files directly from the terminal.

@@ -6,7 +6,7 @@ TEMPERATURE = 0.6
 MAX_TOKENS = 32768
 
 
-def request_ai(system_prompt: str, user_text: str) -> dict:
+def request_ai(messages) -> dict:
     """Request response from Qwen model"""
     client = OpenAI(
         api_key="EMPTY",
@@ -29,6 +29,7 @@ def request_ai(system_prompt: str, user_text: str) -> dict:
 
 def parse_ai_response(response_text: str) -> dict:
     response_text = response_text.strip()
+
     try:
         return json.loads(response_text)
     except json.JSONDecodeError:

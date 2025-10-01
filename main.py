@@ -92,19 +92,24 @@ def print_fail():
     """Prints a failure message."""
     print("⨉ Fail")
 
+from samantha_ai.ai.client import parse_ai_response
+import json
+
 def main():
     """Main conversational loop to interact with Samantha."""
     print("Samantha is online. How can I help you? (type 'exit' to quit)")
     
-    # Use a list to store history turns, implementing a sliding window
     conversation_history = []
     MAX_HISTORY_TURNS = 10
     
-    # This will hold the user's request or the output of an analysis command
-    next_prompt_content = ""
+    failure_counter = 0
+    MAX_FAILURES = 4
+    last_user_prompt = ""
+
+    next_message = {}
 
     while True:
-        if not next_prompt_content:
+        if not next_message:
             try:
                 print()
                 user_input = input("> ")
@@ -114,25 +119,44 @@ def main():
                     break
                 if not user_input:
                     continue
-                next_prompt_content = f"User: {user_input}"
+                
+                if user_input != last_user_prompt:
+                    failure_counter = 0
+                    last_user_prompt = user_input
+
+                next_message = {"role": "user", "content": user_input}
             except EOFError:
                 print("\nGoodbye!")
                 break
 
-        current_dir = Path.cwd()
-        system_prompt, user_text_template = get_system_prompt(str(current_dir))
-        
-        # Manage history size
-        if len(conversation_history) > MAX_HISTORY_TURNS:
-            conversation_history = conversation_history[-MAX_HISTORY_TURNS:]
-        history_string = "\n".join(conversation_history)
+        if failure_counter >= MAX_FAILURES:
+            stream_output("Samantha: I've tried a few different ways, but I seem to be stuck. I'm sorry about that. Let's try something new.")
+            failure_counter = 0
+            next_message = {}
+            last_user_prompt = ""
+            continue
 
-        full_prompt = user_text_template + history_string + "\n" + next_prompt_content
+        current_dir = Path.cwd()
+        system_prompt_content, _ = get_system_prompt(str(current_dir))
+        system_message = {"role": "system", "content": system_prompt_content}
+
+        conversation_history.append(next_message)
+
+        if len(conversation_history) > MAX_HISTORY_TURNS * 2:
+            conversation_history = conversation_history[-(MAX_HISTORY_TURNS * 2):]
+
+        messages = [system_message] + conversation_history
+
+        # print("\n─────────────────── DEBUG: CONVERSATION HISTORY ───────────────────")
+        # print(json.dumps(conversation_history, indent=2))
+        # print("─────────────────────────────────────────────────────────────\n")
 
         spinner = Spinner("Samantha: Thinking...")
         spinner.start()
-        ai_response = request_cerebras(system_prompt, full_prompt)
+        ai_response = request_cerebras(messages)
         spinner.stop()
+
+        conversation_history.append({"role": "assistant", "content": json.dumps(ai_response, indent=2)})
 
         conversation_turn = ai_response.get("conversation_turn", {})
         summary = conversation_turn.get("summary_explanation")
@@ -146,7 +170,7 @@ def main():
             cmd_obj = ai_response.get("command")
             if not cmd_obj or not cmd_obj.get("command"):
                 stream_output("Samantha: I wanted to check something, but I got confused. Let's start over.")
-                next_prompt_content = ""
+                next_message = {}
                 continue
 
             command = cmd_obj.get("command")
@@ -161,25 +185,21 @@ def main():
 
             if success:
                 print_success()
-                # The command output becomes the prompt for the next turn
-                conversation_history.append(next_prompt_content)
-                next_prompt_content = f"[Output of '{command}']:\n{output}"
+                failure_counter = 0
+                next_message = {"role": "user", "content": f"[Output of '{command}']:\n{output}"}
             else:
                 print_fail()
-                stream_output(f"Samantha: That command failed with the following error:\n{output}\nLet's try a different approach.")
-                # On failure, we clear the prompt and wait for new user input, but the failed attempt is in history.
-                conversation_history.append(next_prompt_content)
-                next_prompt_content = ""
-            continue # Immediately loop to feed the output back to the AI or wait for user
+                failure_counter += 1
+                stream_output(f"Samantha: That command failed... Let me rethink...")
+                next_message = {"role": "user", "content": f"[The command '{command}' failed with this error]:\n{output}"}
+            continue
 
         elif action_type == "execute":
             commands = ai_response.get("commands", [])
             if not commands and not summary:
                 stream_output("Samantha: I thought about what to do, but didn't come up with any commands. How else can I help?")
 
-            original_prompt = next_prompt_content
             all_succeeded = True
-
             for cmd_obj in commands:
                 command = cmd_obj.get("command")
                 explanation = cmd_obj.get("explanation")
@@ -197,7 +217,7 @@ def main():
                         success, output = execute_command(command)
                     else:
                         stream_output("Execution cancelled.")
-                        next_prompt_content = "" # Clear context on cancellation
+                        next_message = {}
                         all_succeeded = False
                         break 
                 else:
@@ -213,26 +233,21 @@ def main():
                     print_success()
                 else:
                     print_fail()
+                    failure_counter += 1
                     stream_output(f"\nSamantha: It seems there was a problem. Let me rethink...")
-                    conversation_history.append(original_prompt)
-                    next_prompt_content = f"[The command '{command}' failed with this error]:\n{output}"
+                    next_message = {"role": "user", "content": f"[The command '{command}' failed with this error]:\n{output}"}
                     all_succeeded = False
                     break
 
             if all_succeeded:
+                failure_counter = 0
                 follow_up = conversation_turn.get("follow_up_prompt")
-                turn_summary = original_prompt
-                if follow_up:
-                    turn_summary += f"\nSamantha: {follow_up}"
-                conversation_history.append(turn_summary)
-                
                 if follow_up:
                     stream_output(f"\n\nSamantha: {follow_up}")
                 else:
                     stream_output("How can I help you next?")
-                next_prompt_content = ""
+                next_message = {}
             else:
                 continue
-
 if __name__ == "__main__":
     main()

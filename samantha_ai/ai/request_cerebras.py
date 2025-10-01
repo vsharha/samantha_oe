@@ -14,7 +14,7 @@ except Exception as e:
     print(f"Error: Failed to initialize Cerebras client. Please check your API key. Details: {e}")
 
 
-def request_cerebras(system_prompt: str, user_text: str):
+def request_cerebras(messages):
     """
     Sends a request to the Cerebras AI model using a shared client
     and returns the parsed JSON response.
@@ -23,10 +23,7 @@ def request_cerebras(system_prompt: str, user_text: str):
         raise ConnectionError("Cerebras client is not initialized or available.")
 
     response = client.chat.completions.create(
-        messages=[
-            {'role': 'system', 'content': system_prompt},
-            {'role': 'user', 'content': user_text},
-        ],
+        messages=messages,
         model="gpt-oss-120b",
         stream=False,
         max_completion_tokens=20000,
