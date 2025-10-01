@@ -4,10 +4,6 @@ from dotenv import load_dotenv
 
 from samantha_ai.ai.client import parse_ai_response
 
-# Suppress gRPC warnings
-os.environ['GRPC_VERBOSITY'] = 'ERROR'
-os.environ['GLOG_minloglevel'] = '2'
-
 load_dotenv()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 

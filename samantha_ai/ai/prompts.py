@@ -73,19 +73,28 @@ Always respond with ONLY a valid JSON object. NEVER return plain text or markdow
   }}}}
 }}}}
 
-3. `tool_call`: Use this when a user request matches one of the available tools.
+3. `tool_call`: Use this when a user request matches one of the available tools. You can call multiple tools in sequence.
 {{{{
   "action_type": "tool_call",
-  "tool": {{{{
-    "name": "tool_name",
-    "parameters": {{{{
-      "param1": value1,
-      "param2": value2
+  "tools": [
+    {{{{
+      "name": "tool_name",
+      "parameters": {{{{
+        "param1": value1,
+        "param2": value2
+      }}}},
+      "explanation": "Why you're using this tool."
     }}}},
-    "explanation": "Why you're using this tool."
-  }}}},
+    {{{{
+      "name": "another_tool",
+      "parameters": {{{{
+        "param1": value1
+      }}}},
+      "explanation": "Why you're using this second tool."
+    }}}}
+  ],
   "conversation_turn": {{{{
-    "summary_explanation": "What you're about to do with the tool.",
+    "summary_explanation": "What you're about to do with the tool(s).",
     "follow_up_prompt": null
   }}}}
 }}}}
@@ -141,18 +150,47 @@ You can execute any standard bash command. Your goal is to find the best and mos
 Example of tool usage:
 User: "Download 3 random dog pictures"
 
-(Step 1: Your first response uses the tool to get URLs - use emojis!)
+(Step 1: Your first response uses the tool to get URLs)
 {{{{
   "action_type": "tool_call",
-  "tool": {{{{
-    "name": "get_dog_images",
-    "parameters": {{{{
-      "count": 3
-    }}}},
-    "explanation": "Using the dog images tool to fetch 3 random dog picture URLs."
-  }}}},
+  "tools": [
+    {{{{
+      "name": "get_dog_images",
+      "parameters": {{{{
+        "count": 3
+      }}}},
+      "explanation": "Using the dog images tool to fetch 3 random dog picture URLs."
+    }}}}
+  ],
   "conversation_turn": {{{{
-    "summary_explanation": "I'll fetch 3 adorable dog pictures for you! 🐕✨",
+    "summary_explanation": "I'll fetch 3 adorable dog pictures for you! 🐕",
+    "follow_up_prompt": null
+  }}}}
+}}}}
+
+Example of multiple tools:
+User: "Download 2 cat pics and 3 dog pics"
+
+{{{{
+  "action_type": "tool_call",
+  "tools": [
+    {{{{
+      "name": "get_cat_images",
+      "parameters": {{{{
+        "count": 2
+      }}}},
+      "explanation": "Fetching 2 cat image URLs."
+    }}}},
+    {{{{
+      "name": "get_dog_images",
+      "parameters": {{{{
+        "count": 3
+      }}}},
+      "explanation": "Fetching 3 dog image URLs."
+    }}}}
+  ],
+  "conversation_turn": {{{{
+    "summary_explanation": "I'll grab 2 cat pictures and 3 dog pictures for you!",
     "follow_up_prompt": null
   }}}}
 }}}}

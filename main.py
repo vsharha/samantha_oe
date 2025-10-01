@@ -9,14 +9,12 @@ from samantha_ai.services import CommandExecutor
 from samantha_ai.tools import initialize_tools, get_registry
 from samantha_ai.ui import (
     Spinner,
-    stream_output,
     samantha_speak,
     print_command_box,
     print_success,
     print_fail,
     print_tool_result
 )
-from samantha_ai.ui.output import Colors
 
 
 def main():
@@ -114,58 +112,68 @@ def main():
 
             # Handle tool_call action
             elif action_type == "tool_call":
-                tool_obj = ai_response.get("tool", {})
-                tool_name = tool_obj.get("name")
-                tool_params = tool_obj.get("parameters", {})
-                tool_explanation = tool_obj.get("explanation", "")
+                # Support both single tool (old format) and multiple tools (new format)
+                tools_to_execute = []
 
-                if not tool_name:
+                if "tool" in ai_response:
+                    tools_to_execute = [ai_response.get("tool")]
+                elif "tools" in ai_response:
+                    tools_to_execute = ai_response.get("tools", [])
+
+                if not tools_to_execute:
                     samantha_speak("I wanted to use a tool, but got confused about which one. Let me try a different approach.")
                     next_message = {}
                     continue
 
-                # Execute the tool
-                result = tool_registry.execute_tool(tool_name, **tool_params)
+                # Execute all tools and collect results
+                all_results = []
+                all_succeeded = True
+                import json
 
-                if result.get("success"):
+                for tool_obj in tools_to_execute:
+                    tool_name = tool_obj.get("name")
+                    tool_params = tool_obj.get("parameters", {})
+
+                    if not tool_name:
+                        continue
+
+                    # Execute the tool
+                    result = tool_registry.execute_tool(tool_name, **tool_params)
+
+                    if result.get("success"):
+                        data = result.get("data", {})
+
+                        # Check if this is an image tool (has urls key)
+                        if "urls" in data:
+                            urls = data.get("urls", [])
+                            print_tool_result(tool_name, urls)
+
+                            result_text = f"[Tool '{tool_name}' returned successfully]\n"
+                            result_text += f"Found {len(urls)} image URLs:\n"
+                            for i, url in enumerate(urls, 1):
+                                result_text += f"{i}. {url}\n"
+                        else:
+                            result_text = f"[Tool '{tool_name}' returned successfully]\n"
+                            result_text += json.dumps(data, indent=2)
+
+                        all_results.append(result_text)
+                    else:
+                        all_succeeded = False
+                        error_msg = result.get("error", "Unknown error")
+                        all_results.append(f"[Tool '{tool_name}' failed]: {error_msg}")
+
+                # Handle success/failure
+                if all_succeeded:
                     print_success()
                     conversation.reset_failures()
-
-                    # Format tool result for AI and user
-                    data = result.get("data", {})
-
-                    # Check if this is an image tool (has urls key)
-                    if "urls" in data:
-                        urls = data.get("urls", [])
-                        # Pretty print for user
-                        print_tool_result(tool_name, urls)
-
-                        # Format for AI (plain text)
-                        result_text = f"[Tool '{tool_name}' returned successfully]\n"
-                        result_text += f"Found {len(urls)} image URLs:\n"
-                        for i, url in enumerate(urls, 1):
-                            result_text += f"{i}. {url}\n"
-                    else:
-                        # For non-image tools, don't show raw JSON to user
-                        # Just let the AI interpret and present the results
-                        import json
-
-                        # Format for AI (full data)
-                        result_text = f"[Tool '{tool_name}' returned successfully]\n"
-                        result_text += json.dumps(data, indent=2)
-
-                    # Add tool result to conversation history
-                    conversation.add_message("user", result_text)
-                    next_message = {"role": "user", "content": result_text}
                 else:
                     print_fail()
                     conversation.increment_failure()
-                    error_msg = result.get("error", "Unknown error")
-                    samantha_speak(f"The tool failed... {error_msg}. Let me try another way.")
 
-                    # Add error to conversation history
-                    conversation.add_message("user", f"[Tool '{tool_name}' failed]: {error_msg}")
-                    next_message = {"role": "user", "content": f"[Tool '{tool_name}' failed]: {error_msg}"}
+                # Combine all results and send back to AI
+                combined_results = "\n\n".join(all_results)
+                conversation.add_message("user", combined_results)
+                next_message = {"role": "user", "content": combined_results}
 
                 continue
 
