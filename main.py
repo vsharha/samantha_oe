@@ -48,11 +48,12 @@ class Spinner:
         self.remove_spinner(cleanup=True)
 
 def stream_output(text, delay=0.03):
-    """Prints text word by word with a delay."""
-    for word in text.split():
-        print(word, end=' ', flush=True)
-        time.sleep(delay)
-    print()
+    """Prints text, handling newlines and streaming word by word."""
+    for line in text.splitlines():
+        for word in line.split():
+            print(word, end=' ', flush=True)
+            time.sleep(delay)
+        print() # Newline after each line from the text
 
 def print_command_box(command):
     """Prints a command in a box, respecting terminal width."""
@@ -95,7 +96,10 @@ def main():
     """Main conversational loop to interact with Samantha."""
     print("Samantha is online. How can I help you? (type 'exit' to quit)")
     
-    conversation_history = ""
+    # Use a list to store history turns, implementing a sliding window
+    conversation_history = []
+    MAX_HISTORY_TURNS = 10
+    
     # This will hold the user's request or the output of an analysis command
     next_prompt_content = ""
 
@@ -118,7 +122,12 @@ def main():
         current_dir = Path.cwd()
         system_prompt, user_text_template = get_system_prompt(str(current_dir))
         
-        full_prompt = user_text_template + conversation_history + "\n" + next_prompt_content
+        # Manage history size
+        if len(conversation_history) > MAX_HISTORY_TURNS:
+            conversation_history = conversation_history[-MAX_HISTORY_TURNS:]
+        history_string = "\n".join(conversation_history)
+
+        full_prompt = user_text_template + history_string + "\n" + next_prompt_content
 
         spinner = Spinner("Samantha: Thinking...")
         spinner.start()
@@ -153,18 +162,23 @@ def main():
             if success:
                 print_success()
                 # The command output becomes the prompt for the next turn
-                conversation_history += f"\n{next_prompt_content}"
+                conversation_history.append(next_prompt_content)
                 next_prompt_content = f"[Output of '{command}']:\n{output}"
             else:
                 print_fail()
                 stream_output(f"Samantha: That command failed with the following error:\n{output}\nLet's try a different approach.")
+                # On failure, we clear the prompt and wait for new user input, but the failed attempt is in history.
+                conversation_history.append(next_prompt_content)
                 next_prompt_content = ""
-            continue # Immediately loop to feed the output back to the AI
+            continue # Immediately loop to feed the output back to the AI or wait for user
 
         elif action_type == "execute":
             commands = ai_response.get("commands", [])
             if not commands and not summary:
                 stream_output("Samantha: I thought about what to do, but didn't come up with any commands. How else can I help?")
+
+            original_prompt = next_prompt_content
+            all_succeeded = True
 
             for cmd_obj in commands:
                 command = cmd_obj.get("command")
@@ -174,41 +188,51 @@ def main():
                 if not command:
                     continue
 
+                success = False
+                output = ""
+
                 if is_dangerous:
                     print_command_box(command)
                     if get_confirmation(explanation):
                         success, output = execute_command(command)
-                        if output:
-                            print(output.rstrip())
-                        if success:
-                            print_success()
-                        else:
-                            print_fail()
-                            stream_output(f"Samantha: It looks like that didn't work as expected. The error was:\n{output}")
                     else:
                         stream_output("Execution cancelled.")
+                        next_prompt_content = "" # Clear context on cancellation
+                        all_succeeded = False
+                        break 
                 else:
                     if explanation:
                         stream_output(f"Samantha: {explanation}\n")
                     print_command_box(command)
                     success, output = execute_command(command)
-                    if output:
-                        print(output.rstrip())
-                    if success:
-                        print_success()
-                    else:
-                        print_fail()
-                        stream_output(f"\nSamantha: It seems there was a problem with that command. The error was:\n{output}")
 
-            # End of turn, wait for new user input
-            follow_up = conversation_turn.get("follow_up_prompt")
-            if follow_up:
-                stream_output(f"\n\nSamantha: {follow_up}")
-                conversation_history += f"\n{next_prompt_content}\nSamantha: {follow_up}"
+                if output:
+                    print(output.rstrip())
+
+                if success:
+                    print_success()
+                else:
+                    print_fail()
+                    stream_output(f"\nSamantha: It seems there was a problem. Let me rethink...")
+                    conversation_history.append(original_prompt)
+                    next_prompt_content = f"[The command '{command}' failed with this error]:\n{output}"
+                    all_succeeded = False
+                    break
+
+            if all_succeeded:
+                follow_up = conversation_turn.get("follow_up_prompt")
+                turn_summary = original_prompt
+                if follow_up:
+                    turn_summary += f"\nSamantha: {follow_up}"
+                conversation_history.append(turn_summary)
+                
+                if follow_up:
+                    stream_output(f"\n\nSamantha: {follow_up}")
+                else:
+                    stream_output("How can I help you next?")
+                next_prompt_content = ""
             else:
-                stream_output("How can I help you next?")
-            next_prompt_content = ""
-
+                continue
 
 if __name__ == "__main__":
     main()

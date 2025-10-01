@@ -27,14 +27,27 @@ def execute_command(command: str, working_dir: str = None) -> tuple:
         result = subprocess.run(
             command,
             shell=True,
+            executable='/bin/bash',
             capture_output=True,
-            text=True,
+            # text=False, # Capture raw bytes
             cwd=working_dir or str(Path.cwd()),
             timeout=30  # 30 second timeout
         )
 
-        # Get output (prefer stdout, fallback to stderr)
-        output = result.stdout.strip() if result.stdout else result.stderr.strip()
+        output = ""
+        # Try to decode stdout, fallback to a message on error
+        if result.stdout:
+            try:
+                output = result.stdout.decode('utf-8').strip()
+            except UnicodeDecodeError:
+                output = f"[Received {len(result.stdout)} bytes of binary content that could not be displayed as text.]"
+        
+        # If stdout was empty, try to decode stderr
+        if not output and result.stderr:
+            try:
+                output = result.stderr.decode('utf-8').strip()
+            except UnicodeDecodeError:
+                output = f"[Received {len(result.stderr)} bytes of binary error content that could not be displayed as text.]"
 
         # Success if return code is 0
         success = result.returncode == 0
