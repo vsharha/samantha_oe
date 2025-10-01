@@ -1,14 +1,51 @@
-<<<<<<< Updated upstream
-from samantha_ai.ai.request_openai import request_ai
-
-print(request_ai("", "Write a limerick about computers"))
-=======
 from pathlib import Path
 import time
+import shutil
+import textwrap
 import readline
+import threading
+import itertools
+import sys
 from samantha_ai.ai.prompts import get_system_prompt
 from samantha_ai.ai.request_cerebras import request_cerebras
 from samantha_ai.executor.executor import execute_command, get_confirmation
+
+class Spinner:
+    def __init__(self, message="Thinking...", delay=0.1):
+        self.spinner = itertools.cycle(['-', '/', '|', '\\'])
+        self.delay = delay
+        self.busy = False
+        self.spinner_visible = False
+        self.message = message
+
+    def write_next(self):
+        sys.stdout.write(self.message + ' ' + next(self.spinner))
+        sys.stdout.flush()
+        self.spinner_visible = True
+
+    def remove_spinner(self, cleanup=False):
+        if self.spinner_visible:
+            sys.stdout.write('\r')
+            sys.stdout.flush()
+            if cleanup:
+                sys.stdout.write(' ' * (len(self.message) + 2) + '\r')
+                sys.stdout.flush()
+            self.spinner_visible = False
+
+    def spinner_task(self):
+        while self.busy:
+            self.write_next()
+            time.sleep(self.delay)
+            self.remove_spinner()
+
+    def start(self):
+        self.busy = True
+        threading.Thread(target=self.spinner_task).start()
+
+    def stop(self):
+        self.busy = False
+        time.sleep(self.delay)
+        self.remove_spinner(cleanup=True)
 
 def stream_output(text, delay=0.03):
     """Prints text word by word with a delay."""
@@ -18,13 +55,33 @@ def stream_output(text, delay=0.03):
     print()
 
 def print_command_box(command):
-    """Prints a command in a box."""
-    top = "┌" + "─" * (len(command) + 2) + "┐"
-    middle = "│ " + command + " │"
-    bottom = "└" + "─" * (len(command) + 2) + "┘"
-    print(top)
-    print(middle)
-    print(bottom)
+    """Prints a command in a box, respecting terminal width."""
+    try:
+        # Subtract 1 to prevent wrapping issues at the edge of the screen
+        width = shutil.get_terminal_size().columns - 1
+    except OSError:
+        width = 79  # Fallback width
+
+    # Width available for text inside the box
+    inner_width = width - 4
+    if inner_width < 1:
+        print(command)  # Not enough space for a box, just print the command
+        return
+
+    wrapped_lines = textwrap.wrap(command, width=inner_width, replace_whitespace=False, drop_whitespace=False)
+    if not wrapped_lines:
+        wrapped_lines.append('') # Ensure at least one line for an empty box
+
+    width = min(inner_width, len(command))
+
+    # Top and bottom borders span the full width
+    top_bottom = "─" * (width + 2)
+    print(f"┌{top_bottom}┐")
+
+    for line in wrapped_lines:
+        print(f"│ {line.ljust(width)} │")
+
+    print(f"└{top_bottom}┘")
 
 def print_success():
     """Prints a success message."""
@@ -63,7 +120,11 @@ def main():
         
         full_prompt = user_text_template + conversation_history + "\n" + next_prompt_content
 
+        spinner = Spinner("Samantha: Thinking...")
+        spinner.start()
         ai_response = request_cerebras(system_prompt, full_prompt)
+        spinner.stop()
+
         conversation_turn = ai_response.get("conversation_turn", {})
         summary = conversation_turn.get("summary_explanation")
 
@@ -86,7 +147,8 @@ def main():
 
             print_command_box(command)
             success, output = execute_command(command)
-            print(output)
+            if output:
+                print(output.rstrip())
 
             if success:
                 print_success()
@@ -95,7 +157,7 @@ def main():
                 next_prompt_content = f"[Output of '{command}']:\n{output}"
             else:
                 print_fail()
-                stream_output("Samantha: That command didn't work as expected. Let's try a different approach.")
+                stream_output(f"Samantha: That command failed with the following error:\n{output}\nLet's try a different approach.")
                 next_prompt_content = ""
             continue # Immediately loop to feed the output back to the AI
 
@@ -116,30 +178,32 @@ def main():
                     print_command_box(command)
                     if get_confirmation(explanation):
                         success, output = execute_command(command)
-                        print(output)
+                        if output:
+                            print(output.rstrip())
                         if success:
                             print_success()
                         else:
                             print_fail()
-                            stream_output("Samantha: It looks like that didn't work as expected.")
+                            stream_output(f"Samantha: It looks like that didn't work as expected. The error was:\n{output}")
                     else:
                         stream_output("Execution cancelled.")
                 else:
                     if explanation:
-                        stream_output(f"Samantha: {explanation}")
+                        stream_output(f"Samantha: {explanation}\n")
                     print_command_box(command)
                     success, output = execute_command(command)
-                    print(output)
+                    if output:
+                        print(output.rstrip())
                     if success:
                         print_success()
                     else:
                         print_fail()
-                        stream_output("Samantha: It seems there was a problem with that command.")
+                        stream_output(f"\nSamantha: It seems there was a problem with that command. The error was:\n{output}")
 
             # End of turn, wait for new user input
             follow_up = conversation_turn.get("follow_up_prompt")
             if follow_up:
-                stream_output(f"Samantha: {follow_up}")
+                stream_output(f"\n\nSamantha: {follow_up}")
                 conversation_history += f"\n{next_prompt_content}\nSamantha: {follow_up}"
             else:
                 stream_output("How can I help you next?")
@@ -148,4 +212,3 @@ def main():
 
 if __name__ == "__main__":
     main()
->>>>>>> Stashed changes
