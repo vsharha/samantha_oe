@@ -40,6 +40,7 @@ def request_gemini(messages: list[dict], model: str = "gemini-2.5-flash", temper
         contents=gemini_messages,
         generation_config=genai.GenerationConfig(
             temperature=temperature,
+            response_mime_type="application/json",
         ),
     )
 

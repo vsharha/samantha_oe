@@ -146,14 +146,11 @@ def main():
                         for i, url in enumerate(urls, 1):
                             result_text += f"{i}. {url}\n"
                     else:
-                        # For non-image tools, format data as JSON-like output
+                        # For non-image tools, don't show raw JSON to user
+                        # Just let the AI interpret and present the results
                         import json
-                        print(f"\n{Colors.BLUE_DIM}📦 {tool_name} results{Colors.RESET}")
-                        print(f"{Colors.DIM}{'─' * 60}{Colors.RESET}")
-                        print(json.dumps(data, indent=2))
-                        print(f"{Colors.DIM}{'─' * 60}{Colors.RESET}\n")
 
-                        # Format for AI
+                        # Format for AI (full data)
                         result_text = f"[Tool '{tool_name}' returned successfully]\n"
                         result_text += json.dumps(data, indent=2)
 

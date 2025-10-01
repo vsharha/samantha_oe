@@ -29,7 +29,7 @@ class Spinner:
     """Animated spinner for indicating processing"""
 
     def __init__(self, message="Thinking...", delay=0.1):
-        self.spinner = itertools.cycle(['-', '/', '|', '\\'])
+        self.spinner = itertools.cycle(['-', '\\', '|', '/'])
         self.delay = delay
         self.busy = False
         self.spinner_visible = False

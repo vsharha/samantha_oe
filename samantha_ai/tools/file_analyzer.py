@@ -80,6 +80,49 @@ class FileAnalyzerTool(Tool):
 
             files = [f for f in result.stdout.strip().split('\n') if f]
 
+            # Build directory tree structure (up to 2 levels)
+            def build_tree_structure(root_path, max_depth=2, current_depth=0):
+                """Build nested directory structure with file counts"""
+                if current_depth >= max_depth:
+                    return None
+
+                try:
+                    items = os.listdir(root_path)
+                except (PermissionError, OSError):
+                    return None
+
+                structure = {
+                    "directories": [],
+                    "file_count": 0,
+                    "file_types": {}
+                }
+
+                # Separate files and directories
+                for item in sorted(items):
+                    item_path = os.path.join(root_path, item)
+
+                    if os.path.isdir(item_path):
+                        # Recursively process subdirectory
+                        subdir_info = build_tree_structure(item_path, max_depth, current_depth + 1)
+                        if subdir_info is not None:
+                            structure["directories"].append({
+                                "name": item,
+                                "file_count": subdir_info["file_count"],
+                                "file_types": subdir_info["file_types"],
+                                "subdirectories": subdir_info["directories"]
+                            })
+                    elif os.path.isfile(item_path):
+                        # Count files
+                        structure["file_count"] += 1
+                        _, ext = os.path.splitext(item)
+                        ext = ext.lower() if ext else "no_extension"
+                        structure["file_types"][ext] = structure["file_types"].get(ext, 0) + 1
+
+                return structure
+
+            # Build tree structure
+            tree = build_tree_structure(abs_path, max_depth=2)
+
             if not files:
                 return {
                     "success": True,
@@ -173,10 +216,43 @@ class FileAnalyzerTool(Tool):
                     "total_size_mb": round(size_mb, 2)
                 })
 
+            # Format directory tree for AI (text representation, max 2 levels)
+            def format_tree_for_ai(directories, indent=0, max_depth=2):
+                """Format directory tree as text for AI"""
+                if indent >= max_depth:
+                    return ""
+
+                lines = []
+                for dir_info in directories[:20]:  # Limit to 20 directories per level
+                    prefix = "  " * indent + "├─ "
+                    name = dir_info["name"]
+                    file_count = dir_info["file_count"]
+                    file_types = dir_info["file_types"]
+
+                    # Format file type summary
+                    type_str = ""
+                    if file_types:
+                        type_list = [f"{count} {ext}" for ext, count in sorted(file_types.items(), key=lambda x: x[1], reverse=True)[:3]]
+                        type_str = f" ({', '.join(type_list)})"
+
+                    lines.append(f"{prefix}{name}/ - {file_count} files{type_str}")
+
+                    # Add subdirectories
+                    subdirs = dir_info.get("subdirectories", [])
+                    if subdirs and indent < max_depth - 1:
+                        lines.append(format_tree_for_ai(subdirs, indent + 1, max_depth))
+
+                return "\n".join(lines)
+
+            directory_tree_text = ""
+            if tree and tree["directories"]:
+                directory_tree_text = format_tree_for_ai(tree["directories"], max_depth=2)
+
             return {
                 "success": True,
                 "data": {
                     "path": abs_path,
+                    "directory_structure": directory_tree_text,
                     "total_files": len(files),
                     "total_size_mb": round(total_size / (1024 * 1024), 2),
                     "file_types": type_summary,
