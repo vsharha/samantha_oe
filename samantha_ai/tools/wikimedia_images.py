@@ -108,12 +108,16 @@ class WikimediaImagesTool(Tool):
                     info = imageinfo[0]
                     # Only include actual images (not videos, etc.)
                     mime_type = info.get("mime", "")
-                    if mime_type.startswith("image/"):
+                    width = info.get("width", 0)
+                    height = info.get("height", 0)
+
+                    # Filter by mime type and reasonable size (up to 4K: 3840x2160)
+                    if mime_type.startswith("image/") and width <= 3840 and height <= 2160:
                         images.append({
                             "url": info.get("url"),
                             "title": page_data.get("title", "").replace("File:", ""),
-                            "width": info.get("width"),
-                            "height": info.get("height"),
+                            "width": width,
+                            "height": height,
                             "mime_type": mime_type
                         })
 

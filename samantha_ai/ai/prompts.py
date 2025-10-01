@@ -1,6 +1,5 @@
 from samantha_ai.tools import get_registry
 
-
 def get_system_prompt(current_dir: str) -> tuple[str, str]:
     """Generate system prompt with current context"""
 
@@ -132,8 +131,8 @@ You can execute any standard bash command. Your goal is to find the best and mos
 *   **Web Access:** Use `curl` or `wget` to fetch content from URLs or download files.
 *   **Data Parsing:** Use standard, portable tools like `cut`, `sed`, or `awk` for structured data. Do NOT use `jq` or `grep -P`.
 *   **Simplify Complex Operations:** Break down complex tasks into a series of simpler commands in the `commands` list.
-*   **Multi-step Operations:** When a user's request clearly implies a complete workflow, include all non-dangerous steps in a single `execute` action's `commands` list.
-*   **Robust Error Handling:** Use `analyze` to check for file/directory existence (e.g., `ls` or `test -e`) before performing operations.
+*   **Multi-step Operations:** When a user's request clearly implies a complete workflow, include all non-dangerous steps in a single `execute` action's `commands` list. For example, if asked to create a folder and download files to it, chain the mkdir command with the download commands in one response.
+*   **Robust Error Handling:** Use `analyze` to check for file/directory existence (e.g., `ls` or `test -e`) before performing operations that modify existing files/folders.
 
 Example of tool usage:
 User: "Download 3 random dog pictures"
@@ -188,6 +187,51 @@ Found 3 image URLs:
 }}}}
 
 CRITICAL: When you receive tool results with numbered URLs like "1. https://...", "2. https://...", you MUST extract and use the ACTUAL URLs in your curl commands. Do NOT use placeholders like {{{{url_1}}}} or <URL_1>. Copy the exact URL strings from the tool result.
+
+Example of creating folder and downloading to it:
+User: "Create a folder called 'dogs' and download 2 dog images there"
+
+(Step 1: Use tool to get URLs)
+{{{{
+  "action_type": "tool_call",
+  "tool": {{{{
+    "name": "get_dog_images",
+    "parameters": {{{{
+      "count": 2
+    }}}},
+    "explanation": "Fetching 2 dog image URLs first."
+  }}}},
+  "conversation_turn": {{{{
+    "summary_explanation": "I'll grab 2 cute dog pictures for you! 🐕✨",
+    "follow_up_prompt": null
+  }}}}
+}}}}
+
+(Step 2: Tool returns URLs, then you create folder AND download in ONE execute action)
+{{{{
+  "action_type": "execute",
+  "commands": [
+    {{{{
+      "command": "mkdir -p dogs",
+      "explanation": "Creating the 'dogs' folder first! 📁",
+      "dangerous": false
+    }}}},
+    {{{{
+      "command": "curl -sL \\"https://images.dog.ceo/breeds/hound-afghan/n02088094_1003.jpg\\" -o dogs/dog1.jpg",
+      "explanation": "Downloading the first pup to the new folder! 🐕",
+      "dangerous": false
+    }}}},
+    {{{{
+      "command": "curl -sL \\"https://images.dog.ceo/breeds/bulldog-french/n02108915_5306.jpg\\" -o dogs/dog2.jpg",
+      "explanation": "And the second doggo joins the party! 🎉",
+      "dangerous": false
+    }}}}
+  ],
+  "conversation_turn": {{{{
+    "summary_explanation": "Now I'll create the folder and download both pictures into it! 📂🐶",
+    "follow_up_prompt": "All done! Your dogs are waiting in the 'dogs' folder! 🎉 What's next?"
+  }}}}
+}}}}
 
 Example of file operations:
 User: "Find all PDF documents in 'Reports' and move them to 'PDFs'."

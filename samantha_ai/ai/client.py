@@ -15,10 +15,7 @@ def request_ai(messages) -> dict:
 
     response = client.chat.completions.create(
         model="Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8",
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_text}
-        ],
+        messages=messages,
         temperature=TEMPERATURE,
         max_tokens=MAX_TOKENS,
         top_p=0.95,
@@ -29,6 +26,9 @@ def request_ai(messages) -> dict:
 
 def parse_ai_response(response_text: str) -> dict:
     response_text = response_text.strip()
+
+    # Handle double curly braces (Gemini sometimes returns {{ instead of {)
+    response_text = response_text.replace("{{", "{").replace("}}", "}")
 
     try:
         return json.loads(response_text)

@@ -87,6 +87,7 @@ def stream_output(text: str, delay: float = 0.03) -> None:
 def samantha_speak(text: str, stream: bool = True, delay: float = 0.03) -> None:
     """
     Print Samantha's message with her name highlighted in faint purple
+    Handles markdown-style bold (**text**) and italic (*text*)
 
     Args:
         text: Message text (without "Samantha:" prefix)
@@ -96,16 +97,98 @@ def samantha_speak(text: str, stream: bool = True, delay: float = 0.03) -> None:
     # Print "Samantha:" prefix in faint purple
     print(f"{Colors.MAGENTA_DIM}Samantha:{Colors.RESET}", end=' ', flush=True)
 
+    # Process markdown-style formatting
+    formatted_text = _format_markdown(text)
+
     if stream:
-        # Stream the message word by word
-        for line in text.splitlines():
-            for word in line.split():
+        # Stream the message word by word, preserving ANSI codes
+        for line in formatted_text.splitlines():
+            words = _split_preserving_ansi(line)
+            for word in words:
                 print(word, end=' ', flush=True)
                 time.sleep(delay)
             print()  # Newline after each line
     else:
         # Print immediately without streaming
-        print(text)
+        print(formatted_text)
+
+
+def _format_markdown(text: str) -> str:
+    """
+    Convert markdown-style formatting to ANSI codes
+    Handles **bold** and *italic*
+
+    Args:
+        text: Text with markdown formatting
+
+    Returns:
+        Text with ANSI codes
+    """
+    result = []
+    i = 0
+    while i < len(text):
+        # Check for bold (**text**)
+        if i < len(text) - 1 and text[i:i+2] == '**':
+            # Find closing **
+            end = text.find('**', i + 2)
+            if end != -1:
+                result.append(Colors.BOLD)
+                result.append(text[i+2:end])
+                result.append(Colors.RESET)
+                i = end + 2
+                continue
+
+        # Check for italic (*text*) - but not if it's part of **
+        if text[i] == '*' and (i == 0 or text[i-1] != '*') and (i == len(text) - 1 or text[i+1] != '*'):
+            # Find closing *
+            end = text.find('*', i + 1)
+            if end != -1 and (end == len(text) - 1 or text[end+1] != '*'):
+                result.append(Colors.DIM)
+                result.append(text[i+1:end])
+                result.append(Colors.RESET)
+                i = end + 1
+                continue
+
+        result.append(text[i])
+        i += 1
+
+    return ''.join(result)
+
+
+def _split_preserving_ansi(text: str) -> list:
+    """
+    Split text by spaces while preserving ANSI escape codes with their words
+
+    Args:
+        text: Text possibly containing ANSI codes
+
+    Returns:
+        List of words with their associated ANSI codes
+    """
+    # Simple split that preserves ANSI codes
+    words = []
+    current_word = []
+    in_ansi = False
+
+    for char in text:
+        if char == '\033':  # Start of ANSI escape sequence
+            in_ansi = True
+            current_word.append(char)
+        elif in_ansi:
+            current_word.append(char)
+            if char == 'm':  # End of ANSI escape sequence
+                in_ansi = False
+        elif char == ' ':
+            if current_word:
+                words.append(''.join(current_word))
+                current_word = []
+        else:
+            current_word.append(char)
+
+    if current_word:
+        words.append(''.join(current_word))
+
+    return words
 
 
 def print_command_box(command: str) -> None:
