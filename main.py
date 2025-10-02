@@ -93,6 +93,9 @@ def main():
                 samantha_speak("My servers are offline right now. 😴")
                 exit(0)
 
+            spinner.stop()
+            spinner = None
+
             # Add response to conversation history
             conversation.add_assistant_response(ai_response)
 

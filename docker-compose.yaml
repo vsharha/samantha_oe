@@ -1,5 +1,6 @@
 services:
   oe:
+    network_mode: host
     build: .
     container_name: "oe"
     env_file:
