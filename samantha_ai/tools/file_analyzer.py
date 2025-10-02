@@ -81,7 +81,7 @@ class FileAnalyzerTool(Tool):
             files = [f for f in result.stdout.strip().split('\n') if f]
 
             # Build directory tree structure (up to 2 levels)
-            def build_tree_structure(root_path, max_depth=2, current_depth=0):
+            def build_tree_structure(root_path, max_depth=3, current_depth=0):
                 """Build nested directory structure with file counts"""
                 if current_depth >= max_depth:
                     return None
@@ -121,7 +121,7 @@ class FileAnalyzerTool(Tool):
                 return structure
 
             # Build tree structure
-            tree = build_tree_structure(abs_path, max_depth=2)
+            tree = build_tree_structure(abs_path, max_depth=3)
 
             if not files:
                 return {
@@ -217,14 +217,25 @@ class FileAnalyzerTool(Tool):
                 })
 
             # Format directory tree for AI (text representation, max 2 levels)
-            def format_tree_for_ai(directories, indent=0, max_depth=2):
-                """Format directory tree as text for AI"""
+            def format_tree_for_ai(directories, indent=0, max_depth=2, is_last=False, parent_prefix=""):
+                """Format directory tree as text with proper nested structure"""
                 if indent >= max_depth:
                     return ""
 
                 lines = []
-                for dir_info in directories[:20]:  # Limit to 20 directories per level
-                    prefix = "  " * indent + "├─ "
+                total_dirs = len(directories[:20])  # Limit to 20 directories per level
+
+                for idx, dir_info in enumerate(directories[:20]):
+                    is_last_item = (idx == total_dirs - 1)
+
+                    # Choose the appropriate tree characters
+                    if is_last_item:
+                        current_prefix = "└── "
+                        extension_prefix = "    "
+                    else:
+                        current_prefix = "├── "
+                        extension_prefix = "│   "
+
                     name = dir_info["name"]
                     file_count = dir_info["file_count"]
                     file_types = dir_info["file_types"]
@@ -235,12 +246,20 @@ class FileAnalyzerTool(Tool):
                         type_list = [f"{count} {ext}" for ext, count in sorted(file_types.items(), key=lambda x: x[1], reverse=True)[:3]]
                         type_str = f" ({', '.join(type_list)})"
 
-                    lines.append(f"{prefix}{name}/ - {file_count} files{type_str}")
+                    lines.append(f"{parent_prefix}{current_prefix}{name}/ - {file_count} files{type_str}")
 
-                    # Add subdirectories
+                    # Add subdirectories with proper indentation
                     subdirs = dir_info.get("subdirectories", [])
                     if subdirs and indent < max_depth - 1:
-                        lines.append(format_tree_for_ai(subdirs, indent + 1, max_depth))
+                        nested_tree = format_tree_for_ai(
+                            subdirs,
+                            indent + 1,
+                            max_depth,
+                            is_last=is_last_item,
+                            parent_prefix=parent_prefix + extension_prefix
+                        )
+                        if nested_tree:
+                            lines.append(nested_tree)
 
                 return "\n".join(lines)
 

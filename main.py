@@ -43,7 +43,8 @@ def main():
             if not next_message:
                 try:
                     print()
-                    user_input = input("> ")
+                    current_dir_path = str(Path.cwd()).replace(str(Path.home()), "~")
+                    user_input = input(f"\033[36m{current_dir_path}\033[0m > ")
                     print()
                     if user_input.lower() == 'exit':
                         print("Goodbye!")
@@ -143,15 +144,20 @@ def main():
                     if result.get("success"):
                         data = result.get("data", {})
 
-                        # Check if this is an image tool (has urls key)
-                        if "urls" in data:
-                            urls = data.get("urls", [])
-                            print_tool_result(tool_name, urls)
+                        # Check if this is a tool with special display (urls or directory_structure)
+                        if "urls" in data or "directory_structure" in data:
+                            print_tool_result(tool_name, data)
 
-                            result_text = f"[Tool '{tool_name}' returned successfully]\n"
-                            result_text += f"Found {len(urls)} image URLs:\n"
-                            for i, url in enumerate(urls, 1):
-                                result_text += f"{i}. {url}\n"
+                            # Format result text for AI
+                            if "urls" in data:
+                                urls = data.get("urls", [])
+                                result_text = f"[Tool '{tool_name}' returned successfully]\n"
+                                result_text += f"Found {len(urls)} image URLs:\n"
+                                for i, url in enumerate(urls, 1):
+                                    result_text += f"{i}. {url}\n"
+                            else:
+                                result_text = f"[Tool '{tool_name}' returned successfully]\n"
+                                result_text += json.dumps(data, indent=2)
                         else:
                             result_text = f"[Tool '{tool_name}' returned successfully]\n"
                             result_text += json.dumps(data, indent=2)

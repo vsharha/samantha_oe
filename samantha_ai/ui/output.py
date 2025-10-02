@@ -241,23 +241,45 @@ def print_fail() -> None:
     print(f"{Colors.RED}✗ Failed{Colors.RESET}")
 
 
-def print_tool_result(tool_name: str, urls: list) -> None:
+def print_tool_result(tool_name: str, data: dict) -> None:
     """
     Print tool results in a formatted way
 
     Args:
         tool_name: Name of the tool that was executed
-        urls: List of URLs returned by the tool
+        data: Data returned by the tool (could contain urls, directory_structure, etc.)
     """
     print(f"\n{Colors.BLUE_DIM}📦 {tool_name}{Colors.RESET}")
     print(f"{Colors.DIM}{'─' * 60}{Colors.RESET}")
-    print(f"{Colors.GREEN}Found {len(urls)} image(s):{Colors.RESET}\n")
 
-    for i, url in enumerate(urls, 1):
-        # Shorten long URLs for display
-        filename = url.split('/')[-1]
-        if len(filename) > 50:
-            filename = filename[:47] + "..."
-        print(f"  {Colors.DIM}{i}.{Colors.RESET} {Colors.CYAN}{filename}{Colors.RESET}")
+    # Handle image/link fetching tools (with urls key)
+    if "urls" in data:
+        urls = data.get("urls", [])
+        print(f"{Colors.GREEN}Found {len(urls)} image(s):{Colors.RESET}\n")
+        for i, url in enumerate(urls, 1):
+            # Shorten long URLs for display
+            filename = url.split('/')[-1]
+            if len(filename) > 50:
+                filename = filename[:47] + "..."
+            print(f"  {Colors.DIM}{i}.{Colors.RESET} {Colors.CYAN}{filename}{Colors.RESET}")
+
+    # Handle directory analysis tool
+    elif "directory_structure" in data:
+        path = data.get("path", "")
+        total_files = data.get("total_files", 0)
+        total_size_mb = data.get("total_size_mb", 0)
+        directory_structure = data.get("directory_structure", "")
+
+        print(f"{Colors.GREEN}Directory: {Colors.CYAN}{path}{Colors.RESET}")
+        print(f"{Colors.GREEN}Total files: {Colors.RESET}{total_files}")
+        print(f"{Colors.GREEN}Total size: {Colors.RESET}{total_size_mb:.2f} MB\n")
+
+        if directory_structure:
+            print(f"{Colors.GREEN}Structure:{Colors.RESET}\n")
+            # Print the tree structure with proper indentation
+            for line in directory_structure.split('\n'):
+                if line.strip():
+                    print(f"  {Colors.CYAN}{line}{Colors.RESET}")
+            print()
 
     print(f"{Colors.DIM}{'─' * 60}{Colors.RESET}\n")
