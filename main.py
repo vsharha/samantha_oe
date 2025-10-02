@@ -1,7 +1,10 @@
 from pathlib import Path
 # Important: do not remove this import
 import readline
+
+from samantha_ai.ai.client import request_ai
 from samantha_ai.ai.prompts import get_system_prompt
+from samantha_ai.ai.request_cerebras import request_cerebras
 from samantha_ai.ai.request_gemini import request_gemini
 from samantha_ai.conversation import ConversationManager
 from samantha_ai.services import CommandExecutor
@@ -85,7 +88,7 @@ def main():
             spinner = Spinner("Thinking...")
             spinner.start()
             try:
-                ai_response = request_gemini(messages)
+                ai_response = request_ai(messages)
             finally:
                 spinner.stop()
                 spinner = None
