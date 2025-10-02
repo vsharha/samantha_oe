@@ -89,6 +89,8 @@ def main():
             spinner.start()
             try:
                 ai_response = request_ai(messages)
+            except Exception:
+                samantha_speak("My servers are offline right now. 😴")
             finally:
                 spinner.stop()
                 spinner = None

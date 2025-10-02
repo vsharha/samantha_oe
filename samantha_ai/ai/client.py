@@ -10,7 +10,8 @@ def request_ai(messages) -> dict:
     """Request response from Qwen model"""
     client = OpenAI(
         api_key="EMPTY",
-        base_url="http://eidf219-network-machine.vms.os.eidf.epcc.ed.ac.uk:8000/v1"
+        # base_url="http://eidf219-network-machine.vms.os.eidf.epcc.ed.ac.uk:8000/v1"
+        base_url="http://localhost:8000/v1"
     )
 
     response = client.chat.completions.create(
@@ -18,7 +19,7 @@ def request_ai(messages) -> dict:
         messages=messages,
         temperature=TEMPERATURE,
         max_tokens=MAX_TOKENS,
-        top_p=0.95,
+        top_p=0.8,
         extra_body={"top_k": 20}
     )
 
