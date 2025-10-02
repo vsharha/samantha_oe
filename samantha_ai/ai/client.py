@@ -11,7 +11,7 @@ def request_ai(messages) -> dict:
     client = OpenAI(
         api_key="EMPTY",
         # base_url="http://eidf219-network-machine.vms.os.eidf.epcc.ed.ac.uk:8000/v1"
-        base_url="http://localhost:8000/v1"
+        base_url="http://host.docker.internal:8000/v1"
     )
 
     response = client.chat.completions.create(
