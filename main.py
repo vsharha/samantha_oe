@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 # Important: do not remove this import
 import readline
@@ -19,7 +18,7 @@ from samantha_ai.ui import (
 
 def main():
     """Main conversational loop to interact with Samantha."""
-    print("Samantha is online. How can I help you? (type 'exit' to quit)")
+    print("Samantha is online. How can I help you? (type 'exit' to quit)\n")
 
     # Initialize tools
     initialize_tools()
@@ -33,6 +32,9 @@ def main():
         print_success_fn=print_success,
         print_fail_fn=print_fail
     )
+
+    # Greet the user
+    samantha_speak("Hello! I'm ready to assist you. Start by typing a message.")
 
     next_message = {}
     spinner = None
@@ -210,12 +212,16 @@ def main():
         # Handle Ctrl+C gracefully
         if spinner:
             spinner.stop()
-        print("\n\nGoodbye!")
+        print("\n\n")
+        samantha_speak("Goodbye!")
+        print("\n")
     except Exception as e:
         # Handle any other exceptions
         if spinner:
             spinner.stop()
-        print(f"\n\nAn error occurred: {e}")
+        print("\n\n")
+        samantha_speak(f"An error occurred: {e}")
+        print("\n")
         raise
 
 

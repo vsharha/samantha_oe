@@ -1,5 +1,7 @@
 """Safety checks for commands"""
 import subprocess
+import os
+import re
 from pathlib import Path
 
 DANGEROUS_COMMANDS = ["rm", "rmdir", "del", "dd", "mkfs", "format", ">"]
@@ -23,6 +25,41 @@ def get_confirmation(explanation: str) -> bool:
 
 
 def execute_command(command: str, working_dir: str = None) -> tuple:
+    # Check if this is a cd command
+    cd_match = re.match(r'^\s*cd\s+(.+)\s*$', command.strip())
+    if cd_match:
+        target_dir = cd_match.group(1).strip()
+        # Remove quotes if present
+        target_dir = target_dir.strip('"').strip("'")
+
+        # Expand ~ to home directory
+        if target_dir.startswith('~'):
+            target_dir = os.path.expanduser(target_dir)
+
+        # Handle relative paths
+        if not os.path.isabs(target_dir):
+            target_dir = os.path.join(os.getcwd(), target_dir)
+
+        # Normalize the path
+        target_dir = os.path.normpath(target_dir)
+
+        try:
+            # Check if directory exists
+            if not os.path.exists(target_dir):
+                return False, f"cd: {target_dir}: No such file or directory"
+
+            if not os.path.isdir(target_dir):
+                return False, f"cd: {target_dir}: Not a directory"
+
+            # Change the actual working directory
+            os.chdir(target_dir)
+            return True, f"Changed directory to: {os.getcwd()}"
+        except PermissionError:
+            return False, f"cd: {target_dir}: Permission denied"
+        except Exception as e:
+            return False, f"cd: {str(e)}"
+
+    # For all other commands, execute normally
     try:
         result = subprocess.run(
             command,

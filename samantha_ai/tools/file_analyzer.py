@@ -139,6 +139,12 @@ class FileAnalyzerTool(Tool):
             total_size = 0
             large_files = []
             old_files = []
+            recent_files = []
+            duplicate_names = {}
+            hidden_files = []
+
+            import time
+            current_time = time.time()
 
             for file_path in files:
                 if not os.path.exists(file_path):
@@ -148,6 +154,17 @@ class FileAnalyzerTool(Tool):
                 stat = os.stat(file_path)
                 size = stat.st_size
                 total_size += size
+                filename = os.path.basename(file_path)
+
+                # Track hidden files
+                if filename.startswith('.') and filename != '.':
+                    hidden_files.append(file_path)
+
+                # Track duplicate names (different paths, same name)
+                if filename in duplicate_names:
+                    duplicate_names[filename].append(file_path)
+                else:
+                    duplicate_names[filename] = [file_path]
 
                 # Track large files (> 10MB)
                 if size > 10 * 1024 * 1024:
@@ -156,9 +173,15 @@ class FileAnalyzerTool(Tool):
                         "size_mb": round(size / (1024 * 1024), 2)
                     })
 
+                # Track recent files (modified in last 7 days)
+                age_days = (current_time - stat.st_mtime) / 86400
+                if age_days <= 7:
+                    recent_files.append({
+                        "path": file_path,
+                        "age_days": round(age_days, 1)
+                    })
+
                 # Track old files (> 180 days since modification)
-                import time
-                age_days = (time.time() - stat.st_mtime) / 86400
                 if age_days > 180:
                     old_files.append({
                         "path": file_path,
@@ -175,6 +198,9 @@ class FileAnalyzerTool(Tool):
                 file_types[ext]["count"] += 1
                 file_types[ext]["total_size"] += size
 
+            # Find actual duplicates (files with same name in different locations)
+            actual_duplicates = {name: paths for name, paths in duplicate_names.items() if len(paths) > 1}
+
             # Generate suggestions
             suggestions = []
 
@@ -190,6 +216,16 @@ class FileAnalyzerTool(Tool):
             if doc_count >= 5:
                 suggestions.append(f"Found {doc_count} document files. Consider organizing them into a 'Documents' folder.")
 
+            # Suggest organizing code files
+            code_exts = ['.py', '.js', '.ts', '.java', '.cpp', '.c', '.go', '.rs', '.rb', '.php']
+            code_count = sum(file_types.get(ext, {}).get("count", 0) for ext in code_exts)
+            if code_count >= 5:
+                suggestions.append(f"Found {code_count} code files. Consider organizing them by language or project.")
+
+            # Highlight recent activity
+            if len(recent_files) >= 3:
+                suggestions.append(f"Found {len(recent_files)} files modified in the last 7 days. Active directory!")
+
             # Suggest archiving old files
             if len(old_files) >= 5:
                 suggestions.append(f"Found {len(old_files)} files older than 6 months. Consider archiving them to an 'Archive' folder.")
@@ -198,6 +234,14 @@ class FileAnalyzerTool(Tool):
             if len(large_files) >= 3:
                 total_large_size = sum(f["size_mb"] for f in large_files)
                 suggestions.append(f"Found {len(large_files)} large files (>10MB) taking up {total_large_size:.1f}MB. Review if they're still needed.")
+
+            # Suggest reviewing duplicate filenames
+            if len(actual_duplicates) >= 3:
+                suggestions.append(f"Found {len(actual_duplicates)} duplicate filenames in different locations. Check if they need merging or renaming.")
+
+            # Suggest cleaning hidden files
+            if len(hidden_files) >= 5:
+                suggestions.append(f"Found {len(hidden_files)} hidden files. Review if they're system files or clutter.")
 
             # Suggest organizing by type if many extensions
             if len(file_types) > 10:
@@ -277,7 +321,16 @@ class FileAnalyzerTool(Tool):
                     "file_types": type_summary,
                     "large_files_count": len(large_files),
                     "old_files_count": len(old_files),
-                    "suggestions": suggestions
+                    "recent_files_count": len(recent_files),
+                    "duplicate_names_count": len(actual_duplicates),
+                    "hidden_files_count": len(hidden_files),
+                    "suggestions": suggestions,
+                    "insights": {
+                        "most_common_type": type_summary[0]["extension"] if type_summary else "none",
+                        "avg_file_size_mb": round(total_size / len(files) / (1024 * 1024), 2) if files else 0,
+                        "has_recent_activity": len(recent_files) > 0,
+                        "needs_cleanup": len(large_files) >= 3 or len(old_files) >= 5 or len(actual_duplicates) >= 3
+                    }
                 },
                 "error": None
             }
