@@ -4,8 +4,6 @@ import readline
 
 from samantha_ai.ai.client import request_ai
 from samantha_ai.ai.prompts import get_system_prompt
-from samantha_ai.ai.request_cerebras import request_cerebras
-from samantha_ai.ai.request_gemini import request_gemini
 from samantha_ai.conversation import ConversationManager
 from samantha_ai.services import CommandExecutor
 from samantha_ai.tools import initialize_tools, get_registry
@@ -93,6 +91,7 @@ def main():
                 spinner.stop()
                 spinner = None
                 samantha_speak("My servers are offline right now. 😴")
+                exit(0)
 
             # Add response to conversation history
             conversation.add_assistant_response(ai_response)
