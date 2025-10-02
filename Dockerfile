@@ -1,12 +1,23 @@
-FROM python:3.10-slim
+FROM openeuler/openeuler:latest
+
+SHELL ["/bin/bash", "-c"]
+
+RUN dnf update -y && \
+    dnf install -y python3 python3-pip nodejs npm curl go sqlite htop && \
+    dnf group install -y "Development Tools" && \
+    dnf clean all
+
+RUN curl https://sh.rustup.rs -sSf | sh -s -- -y && \
+    source "$HOME/.cargo/env" && \
+    echo 'source $HOME/.cargo/env' >> ~/.bashrc
+
+ENV PATH="/root/.cargo/bin:${PATH}"
 
 WORKDIR /work
 
-RUN apt update && apt install -y curl && rm -rf /var/lib/apt/lists/*
-
 COPY requirements.txt .
 
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip3 install --no-cache-dir -r requirements.txt
 
 COPY . .
 

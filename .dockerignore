@@ -8,7 +8,6 @@ __pycache__/
 *.pyo
 *.pyd
 venv/
-.env
 
 # IDEs
 .idea/

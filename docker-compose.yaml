@@ -4,6 +4,6 @@ services:
     build: .
     container_name: "oe"
     env_file:
-      - .env
+      - .claude/.env
     volumes:
       - .:/work
