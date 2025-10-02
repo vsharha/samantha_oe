@@ -1,6 +1,7 @@
 """Conversation history management"""
 from typing import List, Dict, Any
 import json
+from pathlib import Path
 
 
 class ConversationManager:
@@ -81,3 +82,46 @@ class ConversationManager:
     def clear_history(self) -> None:
         """Clear all conversation history"""
         self.conversation_history = []
+
+    def save_to_file(self, filepath: Path) -> None:
+        """
+        Save conversation history to a file
+
+        Args:
+            filepath: Path to save the conversation history
+        """
+        data = {
+            "conversation_history": self.conversation_history,
+            "last_user_prompt": self.last_user_prompt
+        }
+
+        filepath.parent.mkdir(parents=True, exist_ok=True)
+        with open(filepath, 'w') as f:
+            json.dump(data, f, indent=2)
+
+    def load_from_file(self, filepath: Path) -> bool:
+        """
+        Load conversation history from a file
+
+        Args:
+            filepath: Path to load the conversation history from
+
+        Returns:
+            True if loaded successfully, False otherwise
+        """
+        if not filepath.exists():
+            return False
+
+        try:
+            with open(filepath, 'r') as f:
+                data = json.load(f)
+
+            self.conversation_history = data.get("conversation_history", [])
+            self.last_user_prompt = data.get("last_user_prompt", "")
+
+            # Reset failure counter on load
+            self.failure_counter = 0
+
+            return True
+        except (json.JSONDecodeError, IOError):
+            return False

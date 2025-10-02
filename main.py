@@ -33,8 +33,12 @@ def main():
         print_fail_fn=print_fail
     )
 
-    # Greet the user
-    samantha_speak("Hello! I'm ready to assist you. Start by typing a message.")
+    # Load conversation history from file
+    conversation_file = Path.home() / ".samantha" / "conversation_history.json"
+    if conversation.load_from_file(conversation_file):
+        samantha_speak("Welcome back! I remember our previous conversation. How can I help you today?")
+    else:
+        samantha_speak("Hello! I'm ready to assist you. Start by typing a message.")
 
     next_message = {}
     spinner = None
@@ -49,6 +53,7 @@ def main():
                     user_input = input(f"\033[36m{current_dir_path}\033[0m > ")
                     print()
                     if user_input.lower() == 'exit':
+                        conversation.save_to_file(conversation_file)
                         print("Goodbye!")
                         break
                     if not user_input:
@@ -57,6 +62,7 @@ def main():
                     conversation.add_user_message(user_input)
                     next_message = {"role": "user", "content": user_input}
                 except EOFError:
+                    conversation.save_to_file(conversation_file)
                     print("\nGoodbye!")
                     break
 
@@ -212,6 +218,7 @@ def main():
         # Handle Ctrl+C gracefully
         if spinner:
             spinner.stop()
+        conversation.save_to_file(conversation_file)
         print("\n\n")
         samantha_speak("Goodbye!")
         print("\n")
@@ -219,6 +226,7 @@ def main():
         # Handle any other exceptions
         if spinner:
             spinner.stop()
+        conversation.save_to_file(conversation_file)
         print("\n\n")
         samantha_speak(f"An error occurred: {e}")
         print("\n")
