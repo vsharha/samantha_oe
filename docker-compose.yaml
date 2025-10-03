@@ -3,7 +3,6 @@ services:
     network_mode: host
     build: .
     container_name: "oe"
-    env_file:
-      - .claude/.env
     volumes:
       - .:/work
+      - /:/host
