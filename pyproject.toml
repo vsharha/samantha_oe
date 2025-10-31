@@ -1,0 +1,12 @@
+[project]
+name = "track1-huis"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "cerebras>=0.0.1",
+    "dotenv>=0.9.9",
+    "openai>=2.6.1",
+    "pydantic>=2.12.3",
+]

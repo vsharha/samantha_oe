@@ -5,6 +5,7 @@ SHELL ["/bin/bash", "-c"]
 RUN dnf update -y && \
     dnf install -y python3 python3-pip nodejs npm curl go sqlite htop && \
     dnf group install -y "Development Tools" && \
+    pip install uv && \
     dnf clean all
 
 RUN curl https://sh.rustup.rs -sSf | sh -s -- -y && \
@@ -15,9 +16,9 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 
 WORKDIR /work
 
-COPY requirements.txt .
+COPY pyproject.toml uv.lock ./
 
-RUN pip3 install --no-cache-dir -r requirements.txt
+RUN uv sync
 
 COPY . .
 
