@@ -51,7 +51,7 @@ def main():
                 try:
                     print()
                     current_dir_path = str(Path.cwd()).replace(str(Path.home()), "~")
-                    user_input = input(f"\033[36m{current_dir_path}\033[0m > ")
+                    user_input = input(f"\001\033[36m\002{current_dir_path}\001\033[0m\002 > ")
                     print()
                     if user_input.lower() == 'exit':
                         conversation.save_to_file(conversation_file)
