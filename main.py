@@ -1,4 +1,5 @@
 from pathlib import Path
+import sys
 # Important: do not remove this import
 import readline
 
@@ -15,6 +16,21 @@ from samantha_ai.ui import (
     print_fail,
     print_tool_result
 )
+
+
+def _format_colored_prompt(text: str, color_code: str) -> str:
+    """
+    Format colored text for input() prompt with proper readline markers.
+    macOS uses libedit which doesn't need markers, Linux uses GNU readline which does.
+    """
+    # Check if we're likely using GNU readline (Linux/Docker) vs libedit (macOS)
+    # GNU readline needs \001 and \002 markers to ignore ANSI codes for cursor positioning
+    if sys.platform == 'darwin':
+        # macOS uses libedit - just use raw ANSI codes
+        return f"\033[{color_code}m{text}\033[0m"
+    else:
+        # Linux/Docker uses GNU readline - wrap ANSI codes with markers
+        return f"\001\033[{color_code}m\002{text}\001\033[0m\002"
 
 
 def main():
@@ -51,7 +67,8 @@ def main():
                 try:
                     print()
                     current_dir_path = str(Path.cwd()).replace(str(Path.home()), "~")
-                    user_input = input(f"\001\033[36m\002{current_dir_path}\001\033[0m\002 > ")
+                    colored_path = _format_colored_prompt(current_dir_path, "36")  # 36 = cyan
+                    user_input = input(f"{colored_path} > ")
                     print()
                     if user_input.lower() == 'exit':
                         conversation.save_to_file(conversation_file)
