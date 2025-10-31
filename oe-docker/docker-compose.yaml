@@ -1,0 +1,8 @@
+services:
+  oe:
+    network_mode: host
+    build: .
+    container_name: "oe"
+    volumes:
+      - .:/work
+      - /:/host

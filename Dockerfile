@@ -1,18 +1,12 @@
-FROM openeuler/openeuler:latest
+FROM ubuntu:24.04
 
 SHELL ["/bin/bash", "-c"]
 
-RUN dnf update -y && \
-    dnf install -y python3 python3-pip nodejs npm curl go sqlite htop && \
-    dnf group install -y "Development Tools" && \
-    pip install uv && \
-    dnf clean all
-
-RUN curl https://sh.rustup.rs -sSf | sh -s -- -y && \
-    source "$HOME/.cargo/env" && \
-    echo 'source $HOME/.cargo/env' >> ~/.bashrc
-
-ENV PATH="/root/.cargo/bin:${PATH}"
+RUN apt-get update && \
+    apt-get install -y python3 python3-pip curl && \
+    pip install uv --break-system-packages && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /work
 
@@ -22,4 +16,4 @@ RUN uv sync
 
 COPY . .
 
-CMD ["python3", "main.py"]
+CMD ["uv", "run", "--venv", "main.py"]
