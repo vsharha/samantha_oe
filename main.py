@@ -51,7 +51,7 @@ def main():
     )
 
     # Load conversation history from file
-    conversation_file = Path.home() / ".samantha" / "conversation_history.json"
+    conversation_file = Path.cwd() / ".samantha" / "conversation_history.json"
     if conversation.load_from_file(conversation_file):
         samantha_speak("Welcome back! I remember our previous conversation. How can I help you today?")
     else:
