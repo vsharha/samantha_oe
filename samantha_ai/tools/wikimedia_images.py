@@ -48,78 +48,99 @@ class WikimediaImagesTool(Tool):
             # URL encode the query
             encoded_query = urllib.parse.quote(query)
 
-            # Fetch more results (up to 100) to randomize from
-            fetch_count = min(100, count * 10)  # Fetch 10x requested, max 100
-
-            # Search for images using MediaWiki API
-            search_url = (
-                f"https://commons.wikimedia.org/w/api.php?"
-                f"action=query&"
-                f"generator=search&"
-                f"gsrsearch={encoded_query}&"
-                f"gsrnamespace=6&"
-                f"gsrlimit={fetch_count}&"
-                f"prop=imageinfo&"
-                f"iiprop=url|size|mime&"
-                f"format=json"
-            )
-
-            # Execute curl command
-            result = subprocess.run(
-                ["curl", "-s", search_url],
-                capture_output=True,
-                text=True,
-                timeout=15
-            )
-
-            if result.returncode != 0:
-                return {
-                    "success": False,
-                    "error": f"Failed to fetch from Wikimedia Commons: {result.stderr}",
-                    "data": None
-                }
-
-            # Parse JSON response
-            response = json.loads(result.stdout)
-
-            # Check for API errors
-            if "error" in response:
-                return {
-                    "success": False,
-                    "error": f"Wikimedia API error: {response['error'].get('info', 'Unknown error')}",
-                    "data": None
-                }
-
-            # Extract pages from query results
-            pages = response.get("query", {}).get("pages", {})
-
-            if not pages:
-                return {
-                    "success": False,
-                    "error": f"No images found for query: {query}",
-                    "data": None
-                }
-
-            # Extract image URLs and metadata
+            # Collect images until we have enough
             images = []
-            for page_id, page_data in pages.items():
-                imageinfo = page_data.get("imageinfo", [])
-                if imageinfo:
-                    info = imageinfo[0]
-                    # Only include actual images (not videos, etc.)
-                    mime_type = info.get("mime", "")
-                    width = info.get("width", 0)
-                    height = info.get("height", 0)
+            continue_token = None
+            max_iterations = 5  # Prevent infinite loops
+            iteration = 0
+            batch_size = min(50, count * 10)  # Fetch in batches
 
-                    # Filter by mime type and reasonable size (up to 4K: 3840x2160)
-                    if mime_type.startswith("image/") and width <= 3840 and height <= 2160:
-                        images.append({
-                            "url": info.get("url"),
-                            "title": page_data.get("title", "").replace("File:", ""),
-                            "width": width,
-                            "height": height,
-                            "mime_type": mime_type
-                        })
+            while len(images) < count and iteration < max_iterations:
+                iteration += 1
+
+                # Build search URL with continuation if available
+                search_url = (
+                    f"https://commons.wikimedia.org/w/api.php?"
+                    f"action=query&"
+                    f"generator=search&"
+                    f"gsrsearch={encoded_query}&"
+                    f"gsrnamespace=6&"
+                    f"gsrlimit={batch_size}&"
+                    f"prop=imageinfo&"
+                    f"iiprop=url|size|mime&"
+                    f"format=json"
+                )
+
+                if continue_token:
+                    search_url += f"&continue={continue_token.get('continue', '')}"
+                    if 'gsroffset' in continue_token:
+                        search_url += f"&gsroffset={continue_token['gsroffset']}"
+
+                # Execute curl command
+                result = subprocess.run(
+                    ["curl", "-s", search_url],
+                    capture_output=True,
+                    text=True,
+                    timeout=15
+                )
+
+                if result.returncode != 0:
+                    # If we already have some images, return them
+                    if images:
+                        break
+                    return {
+                        "success": False,
+                        "error": f"Failed to fetch from Wikimedia Commons: {result.stderr}",
+                        "data": None
+                    }
+
+                # Parse JSON response
+                response = json.loads(result.stdout)
+
+                # Check for API errors
+                if "error" in response:
+                    # If we already have some images, return them
+                    if images:
+                        break
+                    return {
+                        "success": False,
+                        "error": f"Wikimedia API error: {response['error'].get('info', 'Unknown error')}",
+                        "data": None
+                    }
+
+                # Extract pages from query results
+                pages = response.get("query", {}).get("pages", {})
+
+                if not pages:
+                    # No more results available
+                    break
+
+                # Extract image URLs and metadata from this batch
+                for page_id, page_data in pages.items():
+                    imageinfo = page_data.get("imageinfo", [])
+                    if imageinfo:
+                        info = imageinfo[0]
+                        # Only include actual images (not videos, etc.)
+                        mime_type = info.get("mime", "")
+                        width = info.get("width", 0)
+                        height = info.get("height", 0)
+
+                        # Filter by mime type and reasonable size (up to 4K: 3840x2160)
+                        if mime_type.startswith("image/") and width <= 3840 and height <= 2160:
+                            images.append({
+                                "url": info.get("url"),
+                                "title": page_data.get("title", "").replace("File:", ""),
+                                "width": width,
+                                "height": height,
+                                "mime_type": mime_type
+                            })
+
+                # Check if there are more results to fetch
+                if "continue" in response:
+                    continue_token = response["continue"]
+                else:
+                    # No more results available
+                    break
 
             if not images:
                 return {
